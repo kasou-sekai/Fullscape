@@ -31,6 +31,12 @@ const originalReorder = QueueAdapter.reorder.bind(QueueAdapter);
 class Node {
     children = [];
     style = {
+        getPropertyValue(name) {
+            return this[name] || "";
+        },
+        setProperty(name, value) {
+            this[name] = value;
+        },
         removeProperty(name) {
             delete this[name];
         },
@@ -41,6 +47,7 @@ class Node {
     textContent = "";
     isConnected = true;
     scrollTop = 0;
+    scrollHeight = 0;
     clientWidth = 656;
     rect = { left: 800, top: 140, width: 160, height: 160, bottom: 300 };
     classList = {
@@ -73,6 +80,8 @@ class Node {
         delete this.attributes[k];
     }
     getBoundingClientRect() {
+        if (this.className === "queue-wall") return { ...this.rect, width: this.layoutWidth ?? 640 };
+        if (this.tag === "h2") return { ...this.rect, height: this.offsetHeight ?? 40 };
         return this.rect;
     }
     querySelectorAll(selector) {
@@ -223,7 +232,7 @@ test("responsive artwork positions follow playback order without mutating Spotif
                     .map((tile) => tile.dataset.uid),
             );
     };
-    DOM.queue.querySelector(".queue-gallery").clientWidth = 1116;
+    DOM.queue.querySelector(".queue-wall").layoutWidth = 1100;
     Queue.layoutGallery();
     assert.deepEqual(lanes(), [
         ["a", "f", "j"],
@@ -232,7 +241,7 @@ test("responsive artwork positions follow playback order without mutating Spotif
         ["c", "e", "i"],
     ]);
 
-    DOM.queue.querySelector(".queue-gallery").clientWidth = 576;
+    DOM.queue.querySelector(".queue-wall").layoutWidth = 560;
     Queue.layoutGallery();
     assert.deepEqual(lanes(), [
         ["a", "d", "g", "j"],
@@ -240,16 +249,18 @@ test("responsive artwork positions follow playback order without mutating Spotif
         ["b", "c", "f", "i"],
     ]);
 
-    DOM.queue.querySelector(".queue-gallery").clientWidth = 316;
+    DOM.queue.querySelector(".queue-wall").layoutWidth = 300;
     DOM.queue.querySelector(".queue-lead-copy").scrollHeight = 32;
     const heading = DOM.queue.querySelector(".queue-heading");
-    heading.offsetHeight = 18;
+    DOM.queue.querySelector(".queue-up-next-label").offsetHeight = 18;
     Queue.layoutGallery();
     assert.equal(position(byId("b"))[0], 0);
     assert.equal(position(byId("d"))[0], position(byId("b"))[0]);
     assert.equal(position(byId("b"))[1], parseFloat(heading.style.top));
-    assert.equal(position(byId("c"))[1], parseFloat(heading.style.top) + 18 + 8);
-    assert.equal(parseFloat(heading.style.top), position(byId("a"))[1] + 300 + 10 + 32 + 8);
+    const headingGap = position(byId("a"))[1] - 18;
+    const captionGap = parseFloat(DOM.queue.querySelector(".queue-wall").style["--queue-caption-gap"]);
+    assert.ok(Math.abs(position(byId("c"))[1] - parseFloat(heading.style.top) - 18 - headingGap) < 0.01);
+    assert.equal(parseFloat(heading.style.top), position(byId("a"))[1] + 300 + captionGap + 32 + headingGap);
     assert.deepEqual(
         ids(),
         originalOrder.map((track) => track.uid),
@@ -336,7 +347,7 @@ test("hover scrolls only clipped queue text and updates its reach when the queue
         assert.equal(animation.options.iterations, Infinity);
         assert.equal(animation.frames[2].transform, "translateX(-125px)");
 
-        DOM.queue.querySelector(".queue-gallery").clientWidth = 500;
+        DOM.queue.querySelector(".queue-wall").layoutWidth = 484;
         titleViewport.clientWidth = 80;
         titleViewport.scrollWidth = 228;
         onQueueResize();

@@ -2,6 +2,9 @@ type Point = { x: number; y: number };
 type Tile = Point & { width: number };
 type QueueLayoutMeasurements = { viewportHeight?: number; queueLabelHeight?: number };
 
+// Width of the queue grid in the standard 1920 × 1080 layout.
+const REFERENCE_GRID_WIDTH = 634;
+
 /** Read complete right-hand rows beside Up Next, then each remaining row left to right. */
 function getReadingOrder(tiles: Tile[]) {
     if (tiles.length < 2) return tiles.map((_, index) => index);
@@ -45,21 +48,24 @@ export function layoutQueue(
     width: number,
     count: number,
     leadCaption = 62,
-    { viewportHeight = Infinity, queueLabelHeight = 36 }: QueueLayoutMeasurements = {},
+    { viewportHeight = Infinity, queueLabelHeight }: QueueLayoutMeasurements = {},
 ) {
     const columns = width >= 600 ? 4 : width >= 320 ? 3 : 2;
-    const gap = Math.min(width / 3, columns === 4 ? 18 : 14);
     // Keep most of the featured square in view even in a short two-column window.
     const gridWidth = columns === 2 ? Math.min(width, Math.max(186, viewportHeight - 70)) : width;
     const gridLeft = (width - gridWidth) / 2;
+    const scale = gridWidth / REFERENCE_GRID_WIDTH;
+    const gap = 18 * scale;
+    const headingGap = 20 * scale;
+    const captionGap = 10 * scale;
     const unit = (gridWidth - gap * (columns - 1)) / columns;
     const pitch = unit + gap;
-    const labelHeight = columns === 4 ? 42 : 36;
+    const labelHeight = queueLabelHeight ?? 40 * scale;
     const leadSize = 2 * unit + gap;
-    const leadY = labelHeight + gap;
+    const leadY = labelHeight + headingGap;
     const leadBottom = leadY + leadSize;
-    const captionBottom = leadBottom + 10 + leadCaption;
-    const queueLabelY = columns === 2 && count > 1 ? captionBottom + 8 : 0;
+    const captionBottom = leadBottom + captionGap + leadCaption;
+    const queueLabelY = columns === 2 && count > 1 ? captionBottom + headingGap : 0;
     const tiles: Tile[] = count ? [{ x: gridLeft, y: leadY, width: leadSize }] : [];
     let height = count ? captionBottom : labelHeight;
 
@@ -69,15 +75,16 @@ export function layoutQueue(
     const belowCaption = Math.max(firstBelow, captionBottom);
     const laneTops = {
         4: [firstBelow, belowCaption, 0, leadY],
-        3: [firstBelow, belowCaption, firstBelow + gap],
-        2: [queueLabelY, queueLabelY + queueLabelHeight + 8],
+        3: [firstBelow, belowCaption, leadY],
+        2: [queueLabelY, queueLabelY + leadY],
     }[columns];
 
     if (columns === 3) {
         for (let index = 1; index < Math.min(count, 3); index++) {
-            const y = labelHeight + 6 + (index - 1) * pitch;
+            const y = laneTops[2];
             tiles.push({ x: gridLeft + 2 * pitch, y, width: unit });
             height = Math.max(height, y + unit);
+            laneTops[2] += pitch;
         }
     }
 
@@ -96,6 +103,7 @@ export function layoutQueue(
         readingOrder: columns === 4 ? getReadingOrder(tiles) : tiles.map((_, index) => index),
         height,
         columns,
+        captionGap,
         labels: {
             upNext: { x: gridLeft, y: 0 },
             queue: { x: gridLeft + (columns - 1) * pitch, y: queueLabelY, width: unit },

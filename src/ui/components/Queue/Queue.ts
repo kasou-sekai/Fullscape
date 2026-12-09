@@ -76,45 +76,48 @@ export class Queue {
             }
         }
         const tiles = Array.from(wall.querySelectorAll<HTMLElement>(".queue-tile"));
-        const width = gallery.clientWidth - 16;
+        const width = wall.getBoundingClientRect().width;
         if (!Number.isFinite(width) || width <= 0) return;
         const queueHeading = wall.querySelector<HTMLElement>(".queue-heading");
+        const upNextHeading = wall.querySelector<HTMLElement>(".queue-up-next-label");
         const measurements = {
             viewportHeight: gallery.clientHeight || undefined,
-            queueLabelHeight: queueHeading?.offsetHeight || undefined,
+            queueLabelHeight: upNextHeading?.getBoundingClientRect().height || undefined,
         };
-        const applyLayout = (layout: ReturnType<typeof layoutQueue>) => {
-            const labels = [
-                [".queue-up-next-label", layout.labels.upNext],
-                [".queue-heading", layout.labels.queue],
-            ] as const;
-            labels.forEach(([selector, position]) => {
-                const label = wall.querySelector<HTMLElement>(selector);
-                if (!label) return;
-                Object.assign(label.style, {
-                    left: `${position.x}px`,
-                    top: `${position.y}px`,
-                    width: "width" in position && position.width ? `${position.width}px` : "",
-                });
-            });
-            tiles.forEach((tile, index) => {
-                const position = layout.tiles[layout.readingOrder[index]];
-                Object.assign(tile.style, {
-                    left: `${position.x}px`,
-                    top: `${position.y}px`,
-                    width: `${position.width}px`,
-                });
-            });
-            wall.style.height = `${layout.height}px`;
-        };
-        const layout = layoutQueue(width, tiles.length, undefined, measurements);
-        applyLayout(layout);
-        if (queueHeading) queueHeading.hidden = layout.columns === 2 && tiles.length === 1;
-        const leadCopy = wall.querySelector<HTMLElement>(".queue-lead-copy");
-        const captionHeight = Math.ceil(leadCopy?.scrollHeight || 0);
-        if (captionHeight > 62 || (layout.columns === 2 && captionHeight > 0)) {
-            applyLayout(layoutQueue(width, tiles.length, captionHeight, measurements));
+        const leadCopy = tiles[0]?.querySelector<HTMLElement>(".queue-lead-copy");
+        let captionHeight = 0;
+        if (leadCopy) {
+            const leadLayout = layoutQueue(width, 1, 0, measurements);
+            tiles[0].style.width = `${leadLayout.tiles[0].width}px`;
+            wall.style.setProperty("--queue-caption-gap", `${leadLayout.captionGap}px`);
+            captionHeight = Math.max(
+                leadCopy.scrollHeight,
+                parseFloat(getComputedStyle(leadCopy).height) || 0,
+            );
         }
+        const layout = layoutQueue(width, tiles.length, captionHeight, measurements);
+        const labels = [
+            [upNextHeading, layout.labels.upNext],
+            [queueHeading, layout.labels.queue],
+        ] as const;
+        labels.forEach(([label, position]) => {
+            if (!label) return;
+            Object.assign(label.style, {
+                left: `${position.x}px`,
+                top: `${position.y}px`,
+                width: "width" in position && position.width ? `${position.width}px` : "",
+            });
+        });
+        tiles.forEach((tile, index) => {
+            const position = layout.tiles[layout.readingOrder[index]];
+            Object.assign(tile.style, {
+                left: `${position.x}px`,
+                top: `${position.y}px`,
+                width: `${position.width}px`,
+            });
+        });
+        wall.style.height = `${layout.height}px`;
+        if (queueHeading) queueHeading.hidden = layout.columns === 2 && tiles.length === 1;
         // Recalculate the edge reveal when tiles move without a scroll event.
         if (this.scrollGallery === gallery) this.scrollListener?.();
     }

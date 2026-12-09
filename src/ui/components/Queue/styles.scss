@@ -42,8 +42,9 @@
     .queue-gallery {
         min-height: 0;
         flex: 1;
-        margin-block: -18px;
-        padding: 56px 8px;
+        // Preserve the insets of the desktop reference panel as it scales.
+        margin-block: -2.77%;
+        padding: 8.62% 1.23%;
         overflow-y: auto;
         overscroll-behavior: contain;
         scrollbar-width: none;
@@ -146,9 +147,8 @@
     }
     .queue-artwork-copy {
         position: absolute;
-        right: 11px;
-        bottom: 10px;
-        left: 11px;
+        inset-inline: 7.6%;
+        bottom: 6.9%;
         z-index: 1;
         display: flex;
         flex-direction: column;
@@ -188,12 +188,12 @@
     .queue-tile:hover .queue-artwork-copy .queue-track-artist-viewport,
     .queue-tile:focus-visible .queue-artwork-copy .queue-track-artist-viewport {
         max-height: 1.5em;
-        margin-top: 2px;
+        margin-top: 0.15em;
         opacity: 1;
     }
     .queue-tile-lead .queue-lead-copy {
         width: min(48%, 22rem);
-        margin-top: 10px;
+        margin-top: var(--queue-caption-gap, 0px);
         margin-left: auto;
         text-align: right;
     }
@@ -234,7 +234,7 @@
     }
     .queue-tile-lead .queue-track-artist-viewport {
         max-height: 1.5em;
-        margin-top: 2px;
+        margin-top: 0.15em;
         opacity: 1;
     }
     .queue-tile-lead .queue-track-artist {
