@@ -80,8 +80,11 @@ export class Queue {
         if (!Number.isFinite(width) || width <= 0) return;
         const queueHeading = wall.querySelector<HTMLElement>(".queue-heading");
         const upNextHeading = wall.querySelector<HTMLElement>(".queue-up-next-label");
+        const { paddingTop, paddingBottom } = getComputedStyle(gallery);
+        const viewportHeight =
+            gallery.clientHeight - (parseFloat(paddingTop) || 0) - (parseFloat(paddingBottom) || 0);
         const measurements = {
-            viewportHeight: gallery.clientHeight || undefined,
+            viewportHeight: viewportHeight > 0 ? viewportHeight : undefined,
             queueLabelHeight: upNextHeading?.getBoundingClientRect().height || undefined,
         };
         const leadCopy = tiles[0]?.querySelector<HTMLElement>(".queue-lead-copy");
@@ -109,7 +112,7 @@ export class Queue {
             });
         });
         tiles.forEach((tile, index) => {
-            const position = layout.tiles[layout.readingOrder[index]];
+            const position = layout.tiles[index];
             Object.assign(tile.style, {
                 left: `${position.x}px`,
                 top: `${position.y}px`,

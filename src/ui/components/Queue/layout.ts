@@ -4,57 +4,25 @@ type QueueLayoutMeasurements = { viewportHeight?: number; queueLabelHeight?: num
 
 // Width of the queue grid in the standard 1920 × 1080 layout.
 const REFERENCE_GRID_WIDTH = 634;
+const MIN_WIDE_COLUMN_PITCH = 125;
 
-/** Read complete right-hand rows beside Up Next, then each remaining row left to right. */
-function getReadingOrder(tiles: Tile[]) {
-    if (tiles.length < 2) return tiles.map((_, index) => index);
-
-    const lead = tiles[0];
-    const lanes = new Map<number, { tile: Tile; index: number }[]>();
-    tiles.slice(1).forEach((tile, offset) => {
-        const lane = lanes.get(tile.x) || [];
-        lane.push({ tile, index: offset + 1 });
-        lanes.set(tile.x, lane);
-    });
-    const columns = [...lanes.entries()]
-        .sort(([a], [b]) => a - b)
-        .map(([x, items]) => ({ x, items: items.sort((a, b) => a.tile.y - b.tile.y) }));
-    const rightColumns = columns.filter(({ x }) => x >= lead.x + lead.width);
-    const order = [0];
-    const readRow = (row: typeof columns) => {
-        row.forEach(({ items }) => {
-            const item = items.shift();
-            if (item) order.push(item.index);
-        });
-    };
-
-    // Only artwork counts toward the boundary; the lead caption does not.
-    const leftmostRight = rightColumns[0];
-    while (leftmostRight?.items.length) {
-        const { tile } = leftmostRight.items[0];
-        if (tile.y + tile.width > lead.y + lead.width + 0.01) break;
-        readRow(rightColumns);
-    }
-    while (columns.some(({ items }) => items.length)) readRow(columns);
-    return order;
-}
-
-/**
- * Packs the queue around two visual anchors: the immediate next track and the
- * remaining queue. Each column starts at a different height, so the rhythm
- * reads as one wall instead of two matching pairs of columns.
- */
+/** Place tracks in playback order, starting with the rows beside Up Next. */
 export function layoutQueue(
     width: number,
     count: number,
     leadCaption = 62,
     { viewportHeight = Infinity, queueLabelHeight }: QueueLayoutMeasurements = {},
 ) {
-    const columns = width >= 600 ? 4 : width >= 320 ? 3 : 2;
+    // A shorter viewport uses a smaller target column pitch to fit more cover rows.
+    const targetPitch = Math.max(
+        MIN_WIDE_COLUMN_PITCH,
+        Math.min(REFERENCE_GRID_WIDTH / 4, (viewportHeight - (queueLabelHeight ?? 40)) / 3),
+    );
+    const columns = width < 320 ? 2 : width < 600 ? 3 : Math.max(4, Math.round(width / targetPitch));
     // Keep most of the featured square in view even in a short two-column window.
     const gridWidth = columns === 2 ? Math.min(width, Math.max(186, viewportHeight - 70)) : width;
     const gridLeft = (width - gridWidth) / 2;
-    const scale = gridWidth / REFERENCE_GRID_WIDTH;
+    const scale = Math.min(1, gridWidth / REFERENCE_GRID_WIDTH);
     const gap = 18 * scale;
     const headingGap = 20 * scale;
     const captionGap = 10 * scale;
@@ -73,11 +41,16 @@ export function layoutQueue(
     // The caption occupies the right half under the feature. Leave the left
     // column free and give the other streams their own starting heights.
     const belowCaption = Math.max(firstBelow, captionBottom);
-    const laneTops = {
-        4: [firstBelow, belowCaption, 0, leadY],
-        3: [firstBelow, belowCaption, leadY],
-        2: [queueLabelY, queueLabelY + leadY],
-    }[columns];
+    const stagger = Math.min(leadY / 2, unit / 4);
+    const laneTops =
+        columns === 2
+            ? [queueLabelY, queueLabelY + leadY]
+            : [
+                  firstBelow,
+                  belowCaption,
+                  ...Array.from({ length: columns - 3 }, (_, lane) => (lane % 2) * stagger),
+                  leadY,
+              ];
 
     if (columns === 3) {
         for (let index = 1; index < Math.min(count, 3); index++) {
@@ -88,10 +61,13 @@ export function layoutQueue(
         }
     }
 
-    const laneOrder = columns === 4 ? [2, 3, 0, 1] : columns === 3 ? [0, 1, 2] : [0, 1];
+    // Fill both rows beside the featured cover before using the lanes below it.
+    const rightLanes = columns >= 4 ? columns - 2 : 0;
+    const rightSlots = 2 * rightLanes;
     const firstRemaining = tiles.length;
     for (let index = firstRemaining; index < count; index++) {
-        const lane = laneOrder[(index - firstRemaining) % columns];
+        const offset = index - firstRemaining;
+        const lane = offset < rightSlots ? 2 + (offset % rightLanes) : (offset - rightSlots) % columns;
         const y = laneTops[lane];
         tiles.push({ x: gridLeft + lane * pitch, y, width: unit });
         height = Math.max(height, y + unit);
@@ -100,7 +76,6 @@ export function layoutQueue(
 
     return {
         tiles,
-        readingOrder: columns === 4 ? getReadingOrder(tiles) : tiles.map((_, index) => index),
         height,
         columns,
         captionGap,

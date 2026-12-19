@@ -507,7 +507,7 @@
         }
         .queue-gallery {
             margin-block: 0;
-            padding-block: 1.23% 3.08%;
+            padding-block: min(8px, 1.23%) min(20px, 3.08%);
         }
         .queue-wall-label {
             font-size: clamp(18px, 4vw, 36px);

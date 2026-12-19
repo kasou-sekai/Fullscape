@@ -235,10 +235,12 @@ test("responsive artwork positions follow playback order without mutating Spotif
     DOM.queue.querySelector(".queue-wall").layoutWidth = 1100;
     Queue.layoutGallery();
     assert.deepEqual(lanes(), [
-        ["a", "f", "j"],
-        ["g", "k"],
-        ["b", "d", "h"],
-        ["c", "e", "i"],
+        ["a"],
+        ["b", "g"],
+        ["c", "h"],
+        ["d", "i"],
+        ["e", "j"],
+        ["f", "k"],
     ]);
 
     DOM.queue.querySelector(".queue-wall").layoutWidth = 560;

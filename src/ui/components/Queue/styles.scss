@@ -42,9 +42,9 @@
     .queue-gallery {
         min-height: 0;
         flex: 1;
-        // Preserve the insets of the desktop reference panel as it scales.
-        margin-block: -2.77%;
-        padding: 8.62% 1.23%;
+        // Keep the reference insets as the queue adds columns on wide displays.
+        margin-block: max(-18px, -2.77%);
+        padding: min(56px, 8.62%) min(8px, 1.23%);
         overflow-y: auto;
         overscroll-behavior: contain;
         scrollbar-width: none;

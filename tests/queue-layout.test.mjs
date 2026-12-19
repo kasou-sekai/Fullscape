@@ -15,8 +15,8 @@ await build({
 const { layoutQueue } = await import(pathToFileURL(join(dir, "layout.mjs")));
 after(() => rm(dir, { recursive: true, force: true }));
 test("masonry never overlaps or overflows at narrow, medium and wide widths", () => {
-    for (const width of [220, 320, 399, 400, 559, 560, 740, 1100]) {
-        const { tiles, height } = layoutQueue(width, 60);
+    for (const width of [220, 320, 399, 400, 559, 560, 740, 1100, 1600, 2560]) {
+        const { tiles, height } = layoutQueue(width, 60, 62, { viewportHeight: 420 });
         for (let i = 0; i < tiles.length; i++) {
             const a = tiles[i];
             assert.ok(a.x >= 0 && a.x + a.width <= width + 0.01);
@@ -39,32 +39,48 @@ test("wide layout features the first artwork with staggered columns", () => {
     assert.equal(columns, 4);
     assert.ok(tiles[0].width > tiles[1].width * 2);
     assert.notEqual(tiles[1].y, tiles[2].y);
-    assert.notEqual(tiles[2].y - 42, tiles[3].y - 42);
-    assert.equal(tiles[3].x, 0);
-    assert.equal(tiles[4].x, tiles[1].x / 2);
+    assert.notEqual(tiles[2].y, tiles[5].y);
+    assert.equal(tiles[5].x, 0);
+    assert.equal(tiles[6].x, tiles[1].x / 2);
     assert.equal(labels.queue.x + labels.queue.width, width);
     assert.ok(layoutQueue(640, 0).height > 0);
 });
-test("wide reading order follows visible rows instead of the masonry fill order", () => {
-    assert.deepEqual(layoutQueue(640, 11).readingOrder, [0, 1, 2, 5, 6, 3, 4, 9, 10, 7, 8]);
-});
-test("large artwork reads both complete right-hand rows before restarting on the left", () => {
-    for (const caption of [62, 150, 320]) {
-        const { tiles, readingOrder } = layoutQueue(1100, 13, caption);
-        assert.ok(tiles[5].y + tiles[5].width <= tiles[0].y + tiles[0].width);
-        assert.ok(tiles[9].y + tiles[9].width > tiles[0].y + tiles[0].width);
-        assert.deepEqual(readingOrder, [0, 1, 2, 5, 6, 3, 4, 9, 10, 7, 8, 11, 12]);
+test("wide layouts fill two right-hand rows in playback order before wrapping left", () => {
+    for (const width of [640, 800, 1100, 1600]) {
+        const { columns } = layoutQueue(width, 1);
+        const rowSize = columns - 2;
+        for (const caption of [62, 150, 320]) {
+            const { tiles } = layoutQueue(width, 2 * rowSize + 3, caption);
+            const [lead, ...rest] = tiles;
+            const right = rest.slice(0, 2 * rowSize);
+            const left = rest.slice(2 * rowSize);
+            assert.ok(right.every(({ x, y, width }) =>
+                x >= lead.x + lead.width && y + width <= lead.y + lead.width + 0.01,
+            ));
+            const firstRow = right.slice(0, rowSize);
+            const secondRow = right.slice(rowSize);
+            assert.ok(firstRow.every((tile, index) => index === 0 || tile.x > firstRow[index - 1].x));
+            assert.ok(firstRow.every((tile, index) => index === 0 || tile.y !== firstRow[index - 1].y));
+            assert.equal(firstRow.at(-1).y, lead.y);
+            assert.deepEqual(secondRow.map(({ x }) => x), firstRow.map(({ x }) => x));
+            assert.ok(secondRow.every((tile, index) => tile.y > firstRow[index].y));
+            assert.ok(left.every(({ x, y }) => x < lead.x + lead.width && y > lead.y));
+        }
     }
 });
+test("a short queue uses the space next to Up Next before adding a row below it", () => {
+    const { tiles } = layoutQueue(1100, 10);
+    const [lead, ...rest] = tiles;
+    assert.ok(rest.every(({ x }) => x >= lead.x + lead.width));
+});
 test("three columns align both headings with the first pair of lanes", () => {
-    const { tiles, readingOrder } = layoutQueue(560, 10);
+    const { tiles } = layoutQueue(560, 10);
     assert.equal(tiles[0].y, tiles[1].y);
     assert.equal(tiles[1].x, tiles[2].x);
     assert.ok(tiles[2].y + tiles[2].width <= tiles[0].y + tiles[0].width);
     assert.equal(tiles[3].x, 0);
     assert.ok(tiles[4].y >= tiles[0].y + tiles[0].width + 62);
     assert.ok(Math.abs(tiles[5].y - tiles[3].y) < 0.01);
-    assert.deepEqual(readingOrder, [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
 });
 test("the three-column right lane keeps one gap above and below the feature boundary", () => {
     for (const width of [320, 503, 559, 599.99]) {
@@ -121,11 +137,11 @@ test("both headings leave the same gap above artwork at every supported column c
         }
     }
 });
-test("artwork, heading and caption gaps retain their 1080p proportions at 4K", () => {
+test("artwork, heading and caption gaps stop growing at the reference panel width", () => {
     const spacingAt = (width, queueLabelHeight) => {
-        const { tiles, labels, captionGap } = layoutQueue(width, 12, 62, { queueLabelHeight });
+        const { tiles, labels, columns, captionGap } = layoutQueue(width, 12, 62, { queueLabelHeight });
         return [
-            tiles[2].x - tiles[1].x - tiles[1].width,
+            (width - columns * tiles[1].width) / (columns - 1),
             tiles[0].y - labels.upNext.y - queueLabelHeight,
             captionGap,
         ];
@@ -133,21 +149,21 @@ test("artwork, heading and caption gaps retain their 1080p proportions at 4K", (
     const standard = spacingAt(634, 40);
     const highResolution = spacingAt(1268, 80);
     assert.deepEqual(standard, [18, 20, 10]);
-    assert.deepEqual(
-        highResolution,
-        standard.map((gap) => gap * 2),
-    );
+    assert.deepEqual(highResolution, standard);
 });
-test("reading order includes every tile exactly once at responsive widths", () => {
-    for (const width of [220, 320, 419, 420, 559, 600, 740, 1100]) {
-        for (const count of [0, 1, 2, 11, 40]) {
-            const { readingOrder } = layoutQueue(width, count);
-            assert.deepEqual(
-                readingOrder.slice().sort((a, b) => a - b),
-                [...Array(count).keys()],
-            );
-        }
-    }
+test("a wider queue adds columns and a shorter viewport fits more complete covers", () => {
+    const tall = { viewportHeight: 650, queueLabelHeight: 40 };
+    const short = { ...tall, viewportHeight: 360 };
+    const reference = layoutQueue(634, 22, 62, tall);
+    const wide = layoutQueue(1100, 22, 62, tall);
+    const wideShort = layoutQueue(1100, 22, 62, short);
+    assert.equal(reference.columns, 4);
+    assert.equal(wide.columns, 7);
+    assert.ok(wideShort.columns > wide.columns);
+    assert.ok(wide.tiles[1].width <= reference.tiles[1].width + 5);
+    const visible = ({ tiles }) =>
+        tiles.filter(({ y, width }) => y + width <= short.viewportHeight).length;
+    assert.ok(visible(wideShort) > visible(wide));
 });
 test("wrapped Up Next metadata reserves its measured vertical space", () => {
     const compact = layoutQueue(640, 13, 62);
