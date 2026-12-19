@@ -454,10 +454,22 @@ test(
  display.classList.add('proportional-landscape');
  display.style.removeProperty('--lyrics-container-top');
  display.style.removeProperty('--lyrics-container-height');
+ display.style.setProperty('--right-margin-lyrics','0px');
  L.container.style.setProperty('--lyrics-font-size','42px');
- result.landscapeReference=[[1920,1080,1],[1440,900,.75],[1280,960,2/3],[2560,1440,4/3]].map(([width,height,scale])=>{
+ progress=6500;L.applyLines(Fixture.groupRichLines([main,right,after]));L.stopLoop();
+ result.duetMargins=[];
+ function measureDuet(width,height){
+  L.refreshLayout();
+  const viewport=display.getBoundingClientRect();
+  const cover=bounds('#fullscape-art').left-viewport.left;
+  const lyric=viewport.right-bounds('.rnp-lyrics-right > .rnp-lyrics-line-content').right;
+  const tools=bounds('.fullscape-lyrics-tools');
+  result.duetMargins.push({width,height,cover,lyric,toolsRight:viewport.right-tools.right,toolsBottom:viewport.bottom-tools.bottom});
+ }
+ result.landscapeReference=[[1920,1080,1],[1440,900,.75],[1280,960,2/3],[2560,1440,4/3],[2160,1080,1]].map(([width,height,scale])=>{
   Object.assign(display.style,{width:width+'px',height:height+'px'});
   display.style.setProperty('--fullscape-content-scale',String(scale));
+  measureDuet(width,height);
   return {
    art:Math.round(bounds('#fullscape-art').width/scale),
    progress:Math.round(bounds('#fullscape-progress-parent').width/scale),
@@ -472,6 +484,7 @@ test(
   Object.assign(display.style,{width:width+'px',height:height+'px'});
   display.style.setProperty('--fullscape-content-scale',String(scale));
   display.style.setProperty('--fullscape-compact-player-width',playerWidth+'%');
+  measureDuet(width,height);
   const player=bounds('#fullscape-foreground');
   const lyrics=bounds('#fad-lyrics-container');
   const queue=bounds('#fullscape-queue-container');
@@ -483,6 +496,12 @@ test(
    toolsBelow:bounds('.fullscape-lyrics-tools').top>=lyrics.bottom,
   };
  });
+ display.classList.remove('proportional-landscape','compact-landscape');
+ display.style.setProperty('--fullscape-content-scale','1');
+ for(const [width,height] of [[3360,1440],[3840,1080]]){
+  Object.assign(display.style,{width:width+'px',height:height+'px'});
+  measureDuet(width,height);
+ }
  const output=document.createElement('script');output.type='application/json';output.id='results';output.textContent=JSON.stringify(result);document.body.append(output);L.stopLoop();
  }catch(e){const output=document.createElement('script');output.id='results';output.textContent=JSON.stringify({error:String(e),stack:e.stack});document.body.append(output);}})();</script>`;
             const path = join(directory, "fixture.html");
@@ -498,7 +517,7 @@ test(
                     "--disable-component-update",
                     `--user-data-dir=${join(directory, "profile")}`,
                     "--virtual-time-budget=7000",
-                    "--window-size=1100,1000",
+                    "--window-size=3360,1000",
                     "--screenshot=/tmp/fullscape-rich-regression.png",
                     "--dump-dom",
                     `file://${path}`,
@@ -637,7 +656,7 @@ test(
             });
             assert.deepEqual(
                 value.landscapeReference,
-                Array.from({ length: 4 }, () => ({
+                Array.from({ length: 5 }, () => ({
                     art: 500,
                     progress: 480,
                     play: 84,
@@ -656,6 +675,14 @@ test(
                     toolsBelow: true,
                 })),
             );
+            for (const sample of value.duetMargins) {
+                const { width, height, cover, lyric, toolsRight, toolsBottom } = sample;
+                assert.ok(Math.abs(cover - lyric) < 12, JSON.stringify(sample));
+                if (width / height > 2) {
+                    assert.equal(toolsRight, 72);
+                    assert.equal(toolsBottom, 40);
+                }
+            }
             if (process.env.FULLSCAPE_SPACING_FIXTURE) {
                 assert.equal(value.spacing.length, 2);
                 assert.ok(

@@ -190,6 +190,10 @@
         .rnp-lyrics {
             --lyrics-left-bleed: calc(48px * var(--fullscape-content-scale));
             --lyrics-glow-bleed: calc(72px * var(--fullscape-content-scale));
+            // Leave room for the inward translation as a right-aligned line becomes active.
+            --lyrics-duet-width: calc(
+                var(--lyrics-duet-edge) - var(--lyrics-wrapper-start) + 30px * var(--fullscape-content-scale)
+            );
             left: calc(-1 * var(--lyrics-left-bleed));
             width: calc(100% - var(--lyrics-wrapper-start) + var(--lyrics-left-bleed));
             height: 100%;
@@ -243,14 +247,17 @@
             opacity: 0.55;
         }
         :is(.rnp-lyrics-line, .rnp-lyrics-interlude).rnp-lyrics-right {
-            // Keep the second voice away from the far edge of the lyric column.
+            // Stacked layouts have no adjacent cover to mirror.
             --lyrics-duet-inset: clamp(
                 calc(20px * var(--fullscape-content-scale)),
                 5%,
                 calc(48px * var(--fullscape-content-scale))
             );
-            width: calc(100% - var(--lyrics-line-inset) - var(--lyrics-left-bleed) - var(--lyrics-duet-inset));
-            max-width: calc(100% - var(--lyrics-line-inset) - var(--lyrics-left-bleed) - var(--lyrics-duet-inset));
+            width: var(
+                --lyrics-duet-width,
+                calc(100% - var(--lyrics-line-inset) - var(--lyrics-left-bleed) - var(--lyrics-duet-inset))
+            );
+            max-width: calc(100% - var(--lyrics-left-bleed));
             transform-origin: right center;
         }
         .rnp-lyrics-line.rnp-lyrics-right {
@@ -266,6 +273,7 @@
             }
         }
         .rnp-rich-background-right {
+            max-width: var(--lyrics-duet-width, 100%);
             text-align: right;
             > .rnp-lyrics-line-content {
                 margin-left: auto;

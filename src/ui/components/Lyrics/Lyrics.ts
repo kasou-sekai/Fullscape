@@ -2836,6 +2836,15 @@ export class Lyrics {
     private static stabilizeLineWrapping() {
         const root = this.lyricsRoot;
         if (!root || !root.clientWidth) return;
+        const artwork = DOM.container.querySelector<HTMLElement>("#fullscape-art");
+        if (artwork && this.container && !DOM.container.classList.contains("vertical-mode")) {
+            // The player and lyrics share symmetric stage insets. offsetLeft excludes
+            // that inset and stays stable during pause and cover animations.
+            const edge = this.container.clientWidth - artwork.offsetLeft;
+            root.style.setProperty("--lyrics-duet-edge", `${edge}px`);
+        } else {
+            root.style.removeProperty("--lyrics-duet-edge");
+        }
         this.cancelKaraokeAnimations();
         this.lineNodes.forEach((node) => {
             const blocks = Array.from(
@@ -2911,6 +2920,8 @@ export class Lyrics {
             this.refreshLayout();
         });
         this.resizeObserver.observe(this.lyricsRoot);
+        const artwork = DOM.container.querySelector<HTMLElement>("#fullscape-art");
+        if (artwork) this.resizeObserver.observe(artwork);
         const root = this.lyricsRoot;
         void document.fonts?.ready.then(() => {
             if (this.lyricsRoot !== root || !root.isConnected) return;
