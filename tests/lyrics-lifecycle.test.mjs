@@ -24,7 +24,7 @@ const appModules = {
     "./ui/components/Config/Config":
         "export const ConfigManager = { openConfig() {}, init(render, activate, deactivate) { globalThis.host.callbacks = { render, activate, deactivate }; } };",
     "./ui/components/Queue/Queue":
-        "export const Queue = { teardown() {}, attach() {}, cancelHandoff() {}, scheduleUpdate() {} };",
+        "export const Queue = { teardown() {}, attach() {}, cancelHandoff() {}, scheduleUpdate() {}, update() {}, refreshLayout() {} };",
     "./ui/components/Cover/Cover": "export const Cover = { teardown() {}, attach() {} };",
     "./ui/components/UpNext/UpNext":
         "export const UpNext = { updateUpNext() {}, updateUpNextShow() {}, teardown() {} };",
@@ -229,6 +229,56 @@ test("playback controls and progress stay enabled with legacy settings and re-re
     host.callbacks.render();
     assert.equal(host.progressWasUnmounted, true);
     assert.equal(previousRoot.isConnected, false);
+});
+
+test("ultrawide button and shortcuts cycle through both panels and leave split on resize", async () => {
+    const { main, host, window, body, shortcuts, frames, timers, Lyrics } = createHost(true);
+    const active = new Set();
+    const { container } = host.DOM;
+    container.classList.contains = (name) => active.has(name);
+    container.classList.toggle = (name, on = !active.has(name)) => on ? active.add(name) : active.delete(name);
+    body.classList.contains = (name) => name === "fullscape-activated";
+    window.innerWidth = 3360;
+    window.innerHeight = 1440;
+    Lyrics.loadLyrics = Lyrics.prefetchNextLyrics = () => {};
+    let resize;
+    window.addEventListener = (event, callback) => { if (event === "resize") resize = callback; };
+    await main();
+    await host.callbacks.activate();
+    const { lyrics, queue, sideView } = host.DOM;
+    const translation = container.querySelector("#fullscape-translation");
+    const check = (view, next) => {
+        assert.equal(active.has("side-view-split"), view === "split");
+        assert.equal(lyrics.inert, view === "queue");
+        assert.equal(translation.disabled, view === "queue");
+        assert.equal(queue.inert, view === "lyrics");
+        assert.equal(sideView.getAttribute("aria-label"), next);
+    };
+    check("lyrics", "Show lyrics and queue");
+    sideView.onclick();
+    check("split", "Show queue");
+    shortcuts.get("q")();
+    check("queue", "Show lyrics");
+    sideView.onclick();
+    check("lyrics", "Show lyrics and queue");
+    shortcuts.get("q")();
+    shortcuts.get("l")();
+    check("lyrics", "Show lyrics and queue");
+    Lyrics.setUnavailable(true);
+    check("lyrics", "Show queue");
+    Lyrics.setUnavailable(false);
+    sideView.onclick();
+    check("split", "Show queue");
+    [...timers.values()].find(({ delay }) => delay === 200).callback();
+    window.innerWidth = 2880;
+    lyrics.isConnected = false; // No geometry in the mock host.
+    resize();
+    [...frames.values()].at(-1)();
+    check("queue", "Show lyrics");
+    shortcuts.get("q")();
+    check("lyrics", "Show queue");
+    sideView.onclick();
+    check("queue", "Show lyrics");
 });
 
 test("uses spare height on narrower landscape displays and restores the 16:9 reference", async () => {

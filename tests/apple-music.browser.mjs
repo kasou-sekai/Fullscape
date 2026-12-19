@@ -53,6 +53,7 @@ test(
                 "src/styles/base.scss",
                 "src/styles/defaultMode.scss",
                 "src/ui/components/Queue/styles.scss",
+                "src/ui/components/Cover/styles.scss",
             ]
                 .map((path) => sass.compile(path).css)
                 .join("\n");
@@ -502,6 +503,42 @@ test(
   Object.assign(display.style,{width:width+'px',height:height+'px'});
   measureDuet(width,height);
  }
+ Object.assign(display.style,{width:'100vw',height:'100vh'});
+ display.classList.add('lyrics-has-translation');
+ display.querySelector('.fullscape-lyrics-tools').insertAdjacentHTML('afterbegin','<button id="fullscape-translation"></button>');
+ L.refreshLayout();
+ const player=display.querySelector('#fullscape-foreground');
+ const xPositions=()=>[bounds('#fullscape-art').left,L.container.getBoundingClientRect().left];
+ const sizes=()=>[bounds('#fullscape-art').width,bounds('#fullscape-play').width,getComputedStyle(L.container).fontSize];
+ const originalSizes=sizes();
+ const initial=xPositions();
+ const toolPosition=bounds('#fullscape-side-view');
+ L.prepareColumnTransition();
+ display.classList.add('side-view-queue','side-view-split');
+ L.refreshLayout();
+ const shifts=[player,L.container].map(el=>el.getAnimations().find(a=>a.transitionProperty==='transform'));
+ for(const a of shifts){if(a){a.pause();a.currentTime=a.effect.getTiming().duration/2;}}
+ const middle=xPositions();
+ const middleSizes=sizes();
+ for(const a of shifts)a?.finish();
+ const final=xPositions();
+ const queue=bounds('#fullscape-queue-container');
+ const translation=display.querySelector('#fullscape-translation');
+ const button=bounds('#fullscape-side-view');
+ result.split={
+  stableSizes:[middleSizes,sizes()].every(sample=>sample.every((size,i)=>size===originalSizes[i])),
+  sliding:initial.every((x,i)=>x>middle[i]&&middle[i]>final[i]),
+  bothVisible:[L.container,display.querySelector('#fullscape-queue-container')].every(el=>getComputedStyle(el).visibility==='visible'),
+  translation:getComputedStyle(translation).display!=='none',
+  separate:bounds('#fullscape-art').right<final[1]&&L.container.getBoundingClientRect().right<queue.left,
+  coverGap:final[1]-bounds('#fullscape-art').right>=innerWidth*.06,
+  fillsWidth:final[0]<=innerWidth*.08+1,
+  balanced:Math.abs(final[0]-(innerWidth-queue.right))<1,
+  toolStable:button.right===toolPosition.right&&button.bottom===toolPosition.bottom,
+  rightAnchor:L.lineNodes[1].getAnimations().some(a=>a.effect.getKeyframes().some(frame=>frame.translate)),
+ };
+ display.classList.remove('side-view-split');
+ result.split.translationHidden=getComputedStyle(translation).display==='none';
  const output=document.createElement('script');output.type='application/json';output.id='results';output.textContent=JSON.stringify(result);document.body.append(output);L.stopLoop();
  }catch(e){const output=document.createElement('script');output.id='results';output.textContent=JSON.stringify({error:String(e),stack:e.stack});document.body.append(output);}})();</script>`;
             const path = join(directory, "fixture.html");
@@ -683,6 +720,19 @@ test(
                     assert.equal(toolsBottom, 40);
                 }
             }
+            assert.deepEqual(value.split, {
+                stableSizes: true,
+                sliding: true,
+                bothVisible: true,
+                translation: true,
+                separate: true,
+                coverGap: true,
+                fillsWidth: true,
+                balanced: true,
+                toolStable: true,
+                rightAnchor: true,
+                translationHidden: true,
+            });
             if (process.env.FULLSCAPE_SPACING_FIXTURE) {
                 assert.equal(value.spacing.length, 2);
                 assert.ok(

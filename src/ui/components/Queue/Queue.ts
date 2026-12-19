@@ -84,6 +84,7 @@ export class Queue {
         const viewportHeight =
             gallery.clientHeight - (parseFloat(paddingTop) || 0) - (parseFloat(paddingBottom) || 0);
         const measurements = {
+            split: DOM.container.classList.contains("side-view-split"),
             viewportHeight: viewportHeight > 0 ? viewportHeight : undefined,
             queueLabelHeight: upNextHeading?.getBoundingClientRect().height || undefined,
         };

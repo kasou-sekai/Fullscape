@@ -270,6 +270,7 @@
         "queue": "대기열",
         "tools": "가사 및 대기열",
         "translation": "가사 번역",
+        "showBoth": "가사와 대기열 함께 표시",
         "showQueue": "대기열 표시",
         "showLyrics": "가사 표시",
         "unavailable": "이 트랙의 가사를 사용할 수 없습니다."

@@ -1,6 +1,10 @@
 type Point = { x: number; y: number };
 type Tile = Point & { width: number };
-type QueueLayoutMeasurements = { viewportHeight?: number; queueLabelHeight?: number };
+type QueueLayoutMeasurements = {
+    viewportHeight?: number;
+    queueLabelHeight?: number;
+    split?: boolean;
+};
 
 // Width of the queue grid in the standard 1920 × 1080 layout.
 const REFERENCE_GRID_WIDTH = 634;
@@ -11,14 +15,15 @@ export function layoutQueue(
     width: number,
     count: number,
     leadCaption = 62,
-    { viewportHeight = Infinity, queueLabelHeight }: QueueLayoutMeasurements = {},
+    { viewportHeight = Infinity, queueLabelHeight, split = false }: QueueLayoutMeasurements = {},
 ) {
     // A shorter viewport uses a smaller target column pitch to fit more cover rows.
     const targetPitch = Math.max(
         MIN_WIDE_COLUMN_PITCH,
         Math.min(REFERENCE_GRID_WIDTH / 4, (viewportHeight - (queueLabelHeight ?? 40)) / 3),
     );
-    const columns = width < 320 ? 2 : width < 600 ? 3 : Math.max(4, Math.round(width / targetPitch));
+    const adaptiveColumns = width < 320 ? 2 : width < 600 ? 3 : Math.max(4, Math.round(width / targetPitch));
+    const columns = split ? 4 : adaptiveColumns;
     // Keep most of the featured square in view even in a short two-column window.
     const gridWidth = columns === 2 ? Math.min(width, Math.max(186, viewportHeight - 70)) : width;
     const gridLeft = (width - gridWidth) / 2;

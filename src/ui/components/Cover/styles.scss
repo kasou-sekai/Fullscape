@@ -29,7 +29,8 @@
             outline-offset: 6px;
         }
     }
-    > :not(canvas, #fullscape-foreground, .fullscape-cover-viewer, #fullscape-upnext-container),
+    // Lyrics and queue own their transitions, including the cover viewer fade.
+    > :not(canvas, #fullscape-foreground, .fullscape-cover-viewer, #fullscape-upnext-container, #fad-lyrics-container, #fullscape-queue-container),
     #fullscape-details {
         transition: opacity var(--fs-motion-content) var(--fs-motion-ease);
     }

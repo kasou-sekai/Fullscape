@@ -383,6 +383,7 @@
         "queue": "Queue",
         "tools": "Lyrics and queue",
         "translation": "Lyrics translation",
+        "showBoth": "Show lyrics and queue",
         "showQueue": "Show queue",
         "showLyrics": "Show lyrics",
         "unavailable": "Lyrics are unavailable for this track."

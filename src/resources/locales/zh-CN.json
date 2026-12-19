@@ -372,6 +372,7 @@
         "queue": "播放队列",
         "tools": "歌词与队列",
         "translation": "歌词翻译",
+        "showBoth": "同时显示歌词和播放队列",
         "showQueue": "显示播放队列",
         "showLyrics": "显示歌词",
         "unavailable": "当前歌曲没有可用歌词。"

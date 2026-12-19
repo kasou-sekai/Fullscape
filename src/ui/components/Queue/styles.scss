@@ -26,7 +26,10 @@
             pointer-events: auto;
             transition-delay: 0s;
         }
-        #fad-lyrics-container {
+        &.side-view-split #fullscape-queue-container {
+            transition-delay: calc(var(--fs-motion-feedback) / 2), 0s;
+        }
+        &:not(.side-view-split) #fad-lyrics-container {
             opacity: 0;
             visibility: hidden;
             pointer-events: none;
@@ -35,7 +38,7 @@
                 opacity var(--fs-motion-feedback) ease,
                 visibility 0s linear var(--fs-motion-panel);
         }
-        #fullscape-foreground {
+        &:not(.side-view-split) #fullscape-foreground {
             transform: translateX(0);
         }
     }

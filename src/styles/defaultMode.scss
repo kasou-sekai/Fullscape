@@ -121,6 +121,8 @@
             color var(--fs-motion-content) ease;
     }
 
+    // Keep the cover within short windows without resizing it when panels change.
+    --fullscape-art-min-width: min(300px, 40vh);
     #fullscape-foreground {
         transform: translateX(var(--fullscape-foreground-transform));
         width: 50%;
@@ -130,7 +132,7 @@
     #fullscape-art {
         width: calc(100vh - 300px);
         max-width: var(--fullscape-art-max-width);
-        min-width: 300px;
+        min-width: var(--fullscape-art-min-width);
     }
 
     #fullscape-title {
@@ -387,6 +389,44 @@
                 right: clamp(24px, 4vw, 72px);
                 bottom: clamp(22px, 4vh, 44px);
             }
+        }
+    }
+
+    &.side-view-split {
+        // Share the extra space beyond 21:9 between the columns and their gaps.
+        --split-margin: clamp(6vw, 50vw - 1360px, 8vw);
+        --split-gap: max(7vw, 16vw - 21vh);
+        --split-queue: min(27vw, 82vh, 820px);
+        --split-cover: clamp(var(--fullscape-art-min-width), 100vh - 300px, 500px);
+        // Account for the lyric wrapper's asymmetric padding and active-line indent.
+        --split-start: calc(var(--split-margin) + var(--split-cover) + var(--split-gap) - 24px);
+        --split-end: calc(var(--split-margin) + var(--split-queue) + var(--split-gap) - 96px);
+
+        #fullscape-foreground {
+            transform: translateX(calc(var(--split-margin) + var(--split-cover) / 2 - 25vw));
+        }
+        #fad-lyrics-container {
+            z-index: 1;
+            left: 50%;
+            right: auto;
+            width: calc(100% - var(--split-start) - var(--split-end));
+            transform: translateX(calc(var(--split-start) - 50vw));
+            .rnp-lyrics-right {
+                --lyrics-duet-inset: 0px;
+            }
+        }
+        #fullscape-queue-container {
+            // Compensate for the gallery's vertical edge reveal.
+            --queue-top: max(0px, var(--lyrics-container-top, 15vh) - min(38px, 1.58vw));
+            top: var(--queue-top);
+            right: var(--split-margin);
+            bottom: auto;
+            left: auto;
+            width: var(--split-queue);
+            height: min(calc(var(--lyrics-container-height, 70vh) + 76px), calc(100vh - var(--queue-top) - 88px));
+        }
+        .queue-wall-label {
+            font-size: min(1.8vw, 5vh, 40px);
         }
     }
 

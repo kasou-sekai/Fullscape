@@ -1031,7 +1031,7 @@ body {
     }
     &:not(.lyrics-active) #fullscape-translation,
     &:not(.lyrics-has-translation) #fullscape-translation,
-    &.side-view-queue #fullscape-translation {
+    &.side-view-queue:not(.side-view-split) #fullscape-translation {
         display: none;
     }
     @media (prefers-reduced-motion: reduce) {

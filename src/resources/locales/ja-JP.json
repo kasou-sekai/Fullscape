@@ -270,6 +270,7 @@
         "queue": "キュー",
         "tools": "歌詞とキュー",
         "translation": "歌詞の翻訳",
+        "showBoth": "歌詞とキューを同時に表示",
         "showQueue": "キューを表示",
         "showLyrics": "歌詞を表示",
         "unavailable": "この曲の歌詞は利用できません。"

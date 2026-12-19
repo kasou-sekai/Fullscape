@@ -14,6 +14,18 @@ await build({
 });
 const { layoutQueue } = await import(pathToFileURL(join(dir, "layout.mjs")));
 after(() => rm(dir, { recursive: true, force: true }));
+test("the queue beside lyrics keeps four lanes regardless of height and width", () => {
+    for (const width of [260, 440, 640, 804]) {
+        const { columns, tiles, labels } = layoutQueue(width, 20, 72, { split: true, viewportHeight: 350 });
+        assert.equal(columns, 4);
+        assert.equal(new Set(tiles.map(({ x }) => x)).size, 4);
+        assert.ok(Math.abs(labels.queue.x + labels.queue.width - width) < 0.01);
+        assert.equal(tiles[1].x, tiles[3].x);
+        assert.equal(tiles[2].x, tiles[4].x);
+        assert.equal(tiles[5].x, 0);
+    }
+    assert.ok(layoutQueue(804, 20).columns > 4);
+});
 test("masonry never overlaps or overflows at narrow, medium and wide widths", () => {
     for (const width of [220, 320, 399, 400, 559, 560, 740, 1100, 1600, 2560]) {
         const { tiles, height } = layoutQueue(width, 60, 62, { viewportHeight: 420 });

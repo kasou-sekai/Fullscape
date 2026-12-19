@@ -210,8 +210,11 @@ export class Lyrics {
     private static wrappingTemplates = new WeakMap<HTMLElement, string>();
     private static readonly bridgeLeases = new Map<string, BridgeLease>();
 
-    static attach(container: HTMLElement) {
+    private static onVisibilityChange?: () => void;
+
+    static attach(container: HTMLElement, onVisibilityChange?: () => void) {
         this.container = container;
+        this.onVisibilityChange = onVisibilityChange;
         void preloadOfflineFuriganaDictionary();
     }
 
@@ -249,6 +252,7 @@ export class Lyrics {
         this.lastMeasuredFontSize = 0;
         this.lyricsRoot = null;
         this.container = null;
+        this.onVisibilityChange = undefined;
         this.isSynced = false;
         this.lastStatus = "unavailable";
         this.resetDiagnostics();
@@ -270,6 +274,13 @@ export class Lyrics {
 
     static toggleLyrics() {
         DOM.container.classList.toggle("lyrics-hide-force");
+        this.onVisibilityChange?.();
+    }
+
+    private static setUnavailable(unavailable: boolean) {
+        if (DOM.container.classList.contains("lyrics-unavailable") === unavailable) return;
+        DOM.container.classList.toggle("lyrics-unavailable", unavailable);
+        this.onVisibilityChange?.();
     }
 
     static async refreshCurrentLyrics() {
@@ -1304,8 +1315,7 @@ export class Lyrics {
         this.isSynced = false;
         this.lastStatus = unavailable ? "unavailable" : "loading";
         this.resetDiagnostics();
-        if (unavailable) DOM.container.classList.add("lyrics-unavailable");
-        else DOM.container.classList.remove("lyrics-unavailable");
+        this.setUnavailable(unavailable);
         this.stopLoop();
         this.container.innerHTML = `<div class="lyrics-wrapper"><div class="lyrics-status">${escapeHtml(text)}</div></div>`;
         animateFeedback(this.container.querySelector(".lyrics-status"), [
@@ -1455,7 +1465,7 @@ export class Lyrics {
             romanizations: lines.filter((line) => Boolean(line.romanization)).length,
             karaoke: lines.filter((line) => this.hasKaraokeText(line)).length,
         };
-        DOM.container.classList.remove("lyrics-unavailable");
+        this.setUnavailable(false);
         this.container?.classList.toggle("lyrics-unsynced", !this.isSynced);
         if (canUpdateTimingInPlace) {
             this.updateTimingInPlace(lines, timingShift);
@@ -2833,11 +2843,30 @@ export class Lyrics {
         });
     }
 
+    // The panel slides from its left edge. Compensate for the simultaneous
+    // width change at the other anchors without disturbing playback transforms.
+    private static columnAnchors = new Map<HTMLElement, number>();
+
+    static prepareColumnTransition() {
+        this.columnAnchors.clear();
+        if (!this.isSynced || !this.lyricsRoot || prefersReducedMotion()) return;
+        this.lyricsRoot
+            .querySelectorAll<HTMLElement>(
+                ":is(.rnp-lyrics-right, .rnp-lyrics-center):not(.rnp-lyrics-line-outside)",
+            )
+            .forEach((node) => this.columnAnchors.set(node, node.offsetWidth));
+    }
+
     private static stabilizeLineWrapping() {
         const root = this.lyricsRoot;
         if (!root || !root.clientWidth) return;
         const artwork = DOM.container.querySelector<HTMLElement>("#fullscape-art");
-        if (artwork && this.container && !DOM.container.classList.contains("vertical-mode")) {
+        if (
+            artwork &&
+            this.container &&
+            !DOM.container.classList.contains("vertical-mode") &&
+            !DOM.container.classList.contains("side-view-split")
+        ) {
             // The player and lyrics share symmetric stage insets. offsetLeft excludes
             // that inset and stays stable during pause and cover animations.
             const edge = this.container.clientWidth - artwork.offsetLeft;
@@ -2910,6 +2939,17 @@ export class Lyrics {
         this.stabilizeLineWrapping();
         this.measureHeights();
         this.applyTransforms(true);
+        this.columnAnchors.forEach((width, node) => {
+            const anchor = node.classList.contains("rnp-lyrics-center") ? 0.5 : 1;
+            const delta = (width - node.offsetWidth) * anchor;
+            if (delta && node.isConnected) {
+                node.animate([{ translate: `${delta}px` }, { translate: "0px" }], {
+                    duration: MOTION.layout,
+                    easing: MOTION.ease,
+                });
+            }
+        });
+        this.columnAnchors.clear();
     }
 
     private static setupResizeObserver() {
@@ -2930,6 +2970,7 @@ export class Lyrics {
     }
 
     private static stopResizeObserver() {
+        this.columnAnchors.clear();
         if (this.resizeObserver) {
             this.resizeObserver.disconnect();
             this.resizeObserver = null;

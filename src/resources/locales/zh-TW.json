@@ -323,6 +323,7 @@
         "queue": "播放佇列",
         "tools": "歌詞與佇列",
         "translation": "歌詞翻譯",
+        "showBoth": "同時顯示歌詞和播放佇列",
         "showQueue": "顯示播放佇列",
         "showLyrics": "顯示歌詞",
         "unavailable": "目前歌曲沒有可用歌詞。"

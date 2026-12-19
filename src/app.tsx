@@ -76,7 +76,29 @@ async function startFullscape() {
         return Object.hasOwn(translations, locale) ? locale : "en-US";
     }
 
-    let showingQueue = false;
+    type SideView = "lyrics" | "split" | "queue";
+    let sideView: SideView = "lyrics";
+
+    function canSplit() {
+        return (
+            window.innerHeight > 0 &&
+            window.innerWidth > 2 * window.innerHeight &&
+            CFM.get("lyricsDisplay") &&
+            !DOM.container.classList.contains("lyrics-hide-force") &&
+            !DOM.container.classList.contains("lyrics-unavailable")
+        );
+    }
+
+    function nextSideView(): SideView {
+        if (sideView === "queue") return "lyrics";
+        return sideView === "lyrics" && canSplit() ? "split" : "queue";
+    }
+
+    function refreshSideView() {
+        if (sideView === "split" && !canSplit()) setSideView("queue");
+        else updateLyricsTools();
+    }
+
     function updateLyricsTools() {
         const strings = translations[getLocale()].sideView;
         const translation = DOM.container.querySelector<HTMLButtonElement>("#fullscape-translation");
@@ -86,24 +108,51 @@ async function startFullscape() {
                 "aria-pressed",
                 String(Boolean(CFM.get("showLyricsTranslation"))),
             );
-            translation.disabled = showingQueue || !CFM.get("lyricsDisplay");
+            translation.disabled = sideView === "queue" || !CFM.get("lyricsDisplay");
         }
         if (DOM.sideView) {
-            DOM.sideView.innerHTML = showingQueue ? APPLE_SYMBOLS.lyrics : APPLE_SYMBOLS.list;
-            DOM.sideView.setAttribute(
-                "aria-label",
-                showingQueue ? strings.showLyrics : strings.showQueue,
-            );
-            DOM.sideView.setAttribute("aria-pressed", String(showingQueue));
+            const next = nextSideView();
+            const label = {
+                lyrics: strings.showLyrics,
+                split: strings.showBoth,
+                queue: strings.showQueue,
+            }[next];
+            if (DOM.sideView.dataset.next !== next) {
+                DOM.sideView.dataset.next = next;
+                DOM.sideView.innerHTML = APPLE_SYMBOLS[next === "queue" ? "list" : next];
+            }
+            DOM.sideView.setAttribute("aria-label", label);
+            DOM.sideView.setAttribute("title", label);
+            DOM.sideView.setAttribute("aria-pressed", String(sideView !== "lyrics"));
         }
     }
-    function setQueueVisible(visible: boolean) {
-        if (!visible) Queue.cancelHandoff();
-        showingQueue = visible;
-        DOM.container.classList.toggle("side-view-queue", visible);
-        if (DOM.lyrics) { DOM.lyrics.inert = visible; DOM.lyrics.setAttribute("aria-hidden", String(visible)); }
-        if (DOM.queue) { DOM.queue.inert = !visible; DOM.queue.setAttribute("aria-hidden", String(!visible)); }
-        if (visible) Queue.update();
+    function setSideView(view: SideView) {
+        const showingQueue = view !== "lyrics";
+        const hidingLyrics = view === "queue";
+        const changingSplit = (view === "split") !== (sideView === "split");
+        const queueLeft = sideView === "split" && hidingLyrics ? DOM.queue?.offsetLeft : undefined;
+        if (!showingQueue || changingSplit) Queue.cancelHandoff();
+        if (changingSplit) Lyrics.prepareColumnTransition();
+        sideView = view;
+        DOM.container.classList.toggle("side-view-queue", showingQueue);
+        DOM.container.classList.toggle("side-view-split", view === "split");
+        if (DOM.lyrics) {
+            DOM.lyrics.inert = hidingLyrics;
+            DOM.lyrics.setAttribute("aria-hidden", String(hidingLyrics));
+        }
+        if (DOM.queue) {
+            DOM.queue.inert = !showingQueue;
+            DOM.queue.setAttribute("aria-hidden", String(!showingQueue));
+        }
+        if (showingQueue) Queue.update();
+        if (changingSplit && showingQueue) Queue.refreshLayout();
+        if (DOM.queue && queueLeft !== undefined && canSplit()) {
+            animateFeedback(
+                DOM.queue,
+                [{ translate: `${queueLeft - DOM.queue.offsetLeft}px` }, { translate: "0px" }],
+                MOTION.layout,
+            );
+        }
         updateLyricsTools();
     }
     const showLyricsTools = PlayerControls.showLyricsTools.bind(PlayerControls);
@@ -296,10 +345,10 @@ async function startFullscape() {
         DOM.album = DOM.container.querySelector("#fullscape-album span")!;
         if (CFM.get("lyricsDisplay")) {
             DOM.lyrics = DOM.container.querySelector("#fad-lyrics-container")!;
-            Lyrics.attach(DOM.lyrics);
+            Lyrics.attach(DOM.lyrics, refreshSideView);
         }
 
-        setQueueVisible(false);
+        setSideView("lyrics");
 
         if (CFM.get("upnextDisplay") !== "never") {
             DOM.upNextContainer = DOM.container.querySelector("#fullscape-upnext-container")!;
@@ -345,7 +394,7 @@ async function startFullscape() {
     }
 
     function toggleQueue() {
-        setQueueVisible(!showingQueue);
+        setSideView(nextSideView());
     }
 
     function handleNavigation(navigateUri: string) {
@@ -592,7 +641,7 @@ async function startFullscape() {
         if (CFM.get("lyricsDisplay")) {
             // hard reset lyric renderer to avoid stale raf state after re-entry
             Lyrics.teardown();
-            Lyrics.attach(DOM.lyrics);
+            Lyrics.attach(DOM.lyrics, refreshSideView);
             loadCurrentLyrics();
             setTimeout(() => {
                 if (sequence === activationSequence && Utils.isModeActivated()) loadCurrentLyrics();
@@ -608,7 +657,7 @@ async function startFullscape() {
         Spicetify.Mousetrap.bind("esc", deactivate);
         if (CFM.get("lyricsDisplay")) {
             Spicetify.Mousetrap.bind("l", () => {
-                if (showingQueue) setQueueVisible(false);
+                if (sideView !== "lyrics") setSideView("lyrics");
                 else Lyrics.toggleLyrics();
             });
         }
@@ -721,6 +770,7 @@ async function startFullscape() {
         if (CFM.get("upnextDisplay") !== "never") UpNext.updateUpNext();
         void Background.updateBackground(Spicetify.Player.data.item?.metadata, true);
         updateDisplayLayout();
+        refreshSideView();
         updateMetadataOverflow();
         updateLyricsBounds();
     }
